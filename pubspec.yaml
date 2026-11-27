@@ -1,0 +1,84 @@
+name: overload
+description: "Overload — a training log built around one question: did you beat last time?"
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State management
+  flutter_bloc: ^9.1.1
+  equatable: ^2.1.0
+
+  # Navigation
+  go_router: ^17.5.0
+
+  # Dependency injection
+  get_it: ^9.2.1
+
+  # Local-first persistence
+  drift: ^2.34.4
+  drift_flutter: ^0.3.1
+  path_provider: ^2.1.6
+  path: ^1.9.1
+  shared_preferences: ^2.5.5
+
+  # UI
+  fl_chart: ^1.2.0
+
+  # Backup
+  share_plus: ^12.0.0
+  file_selector: ^1.0.3
+
+  # Utilities
+  intl: ^0.20.3
+  uuid: ^4.6.0
+  collection: ^1.19.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  drift_dev: ^2.34.4
+  build_runner: ^2.10.4
+  # Run on demand: dart run flutter_launcher_icons
+  flutter_launcher_icons: ^0.14.4
+
+# Three rising bars on ink — each set a little heavier.
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/icon/icon.png
+  adaptive_icon_background: "#17181A"
+  adaptive_icon_foreground: assets/icon/icon_foreground.png
+  adaptive_icon_foreground_inset: 0
+  remove_alpha_ios: true
+
+flutter:
+  uses-material-design: true
+
+  # Bundled, not fetched: a gym has bad signal, and the app must look the
+  # same on a fresh install with no network.
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+    - family: Barlow
+      fonts:
+        - asset: assets/fonts/Barlow-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Barlow-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Barlow-Bold.ttf
+          weight: 700

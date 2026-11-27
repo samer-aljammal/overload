@@ -1,0 +1,31 @@
+﻿# Static analysis configuration for Overload.
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - "**/*.g.dart"
+  errors:
+    # Treat unused code and unawaited work as build-breaking, not advisory.
+    unused_import: error
+    unused_local_variable: error
+    unused_element: error
+
+linter:
+  rules:
+    # Constructors take public named parameters and assign them to private
+    # fields (`AuthRepository authRepository` -> `_auth`). Initializing
+    # formals would leak the underscore into the call site, so this pattern
+    # is intentional across every cubit and service.
+    prefer_initializing_formals: false
+
+    # Additional rules beyond flutter_lints.
+    #
+    # avoid_redundant_argument_values is deliberately left off: passing a
+    # value that happens to equal the default is how tests and seed data
+    # state their intent (`isFullTank: true` in a full-tank test).
+    always_declare_return_types: true
+    prefer_final_locals: true
+    require_trailing_commas: true
+    sort_child_properties_last: true
+    unawaited_futures: true
+    use_string_buffers: true
