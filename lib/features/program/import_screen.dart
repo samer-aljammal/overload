@@ -102,9 +102,9 @@ class _ImportScreenState extends State<ImportScreen> {
         padding: const EdgeInsets.fromLTRB(Space.gutter, 0, Space.gutter, 120),
         children: [
           Text(
-            'Paste your program the way you wrote it. Days like “Day 1 — Push” '
-            'and lines like “Bench press — 4×4–6” are picked up; headings and '
-            'notes are skipped.',
+            'Paste your program the way you wrote it. Days like “Push” or '
+            '“Day 1 — Push” and lines like “Bench press 3×5–8” or “Bench press '
+            '3 5–8” are picked up; headings and notes are skipped.',
             style: AppText.muted(c),
           ),
           const SizedBox(height: Space.lg),

@@ -173,6 +173,57 @@ Leg press - 3 X 10–12
     ]);
   });
 
+  test('sets and reps separated by a space (a friend\'s program, as pasted)', () {
+    final p = ProgramParser.parse('''
+Push
+
+Barbell bench press 3 5–8
+Incline dumbbell press 3 8–12
+Seated shoulder press 2 6–10
+Cable lateral raises 3 12–20
+Triceps rope pushdown 3 10–15
+Overhead cable triceps extension 2 10–15
+
+Pull
+
+Pull-ups or lat pulldown 3 6–10
+Chest-supported row 3 6–10
+Single-arm cable lat pulldown 2 10–15
+Reverse pec deck 3 12–20
+Incline dumbbell curls 3 8–12
+Hammer curls 2 10–15
+
+Upper
+
+Incline Smith machine press 3 6–10
+Seated cable row 3 8–12
+Machine chest press 2 8–12
+Lat pulldown 2 8–12
+Dumbbell lateral raises 3 12–20
+Cable biceps curl 2 10–15
+Triceps cable extension 2 10–15
+''');
+    expect(p.days.map((d) => d.name), ['Push', 'Pull', 'Upper']);
+    expect(p.days.map((d) => d.exercises.length), [6, 6, 7]);
+    expect(p.days[0].exercises.first, const ParsedExercise('Barbell bench press', 3, 5, 8));
+    expect(p.days[1].exercises.first, const ParsedExercise('Pull-ups or lat pulldown', 3, 6, 10));
+    expect(p.days[2].exercises.last, const ParsedExercise('Triceps cable extension', 2, 10, 15));
+  });
+
+  test('"3 sets of 8-12" and single numbers', () {
+    final p = ProgramParser.parse('Curl 3 sets of 8-12\nPlank 3 sets 1\nRow 4 10');
+    expect(p.days.single.exercises, const [
+      ParsedExercise('Curl', 3, 8, 12),
+      ParsedExercise('Plank', 3, 1, 1),
+      ParsedExercise('Row', 4, 10, 10),
+    ]);
+  });
+
+  test('a day header with a number is not mistaken for an exercise', () {
+    final p = ProgramParser.parse('Day 1 - Push\nBench 3 8\nDay 2 - Pull\nRow 3 8');
+    expect(p.days.map((d) => d.name), ['Push', 'Pull']);
+  });
+
   test('exercises with no day header become one day', () {
     final p = ProgramParser.parse('Squat 3x5\nBench 3x5\nRow 3x8');
     expect(p.days.single.name, 'Day 1');

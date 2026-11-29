@@ -51,11 +51,14 @@ class ParsedProgram {
 /// same text always gives the same program.
 abstract final class ProgramParser {
   // `Barbell Bench Press — 4×4–6`, with optional numbering or bullet.
+  // Sets and reps may be joined by ×/x, by "sets (of)", or by just a
+  // space: `Bench press 3 5–8`, `Curl 3 sets of 10-12`.
   static final _exercise = RegExp(
     r'^\s*(?:\d{1,2}\s*[.)]\s*|[-•*·]\s*)?' // "1." / "2)" / "-" / "•"
     r'(.+?)' // name
     r'[\s:—–\-,|]*' // separator
-    r'(\d{1,2})\s*[x×X*]\s*' // sets ×
+    r'(\d{1,2})' // sets
+    r'(?:\s*(?:[x×X*]|sets?(?:\s*(?:of|x|×))?)\s*|\s+)' // × / "sets of" / space
     r'(\d{1,3})' // reps (or bottom of range)
     r'(?:\s*(?:[-–—~]|to)\s*(\d{1,3}))?' // top of range
     r'\s*(?:reps?|r)?\.?\s*$',
