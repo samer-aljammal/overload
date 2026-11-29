@@ -107,7 +107,19 @@ class BodyweightEntries extends Table {
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
-    : super(executor ?? driftDatabase(name: 'overload'));
+    : super(
+        executor ??
+            driftDatabase(
+              name: 'overload',
+              // Browser build (the iPhone home-screen app): SQLite compiled
+              // to WebAssembly, stored in the browser's own storage. Both
+              // files live in web/; see web/drift_worker.dart.
+              web: DriftWebOptions(
+                sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+                driftWorker: Uri.parse('drift_worker.js'),
+              ),
+            ),
+      );
 
   @override
   int get schemaVersion => 1;

@@ -1,46 +1,59 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
-  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="description" content="Overload: a training log built around one question, did you beat last time?">
 
-  <!-- iOS meta tags & icons -->
+  <!-- Installed from Safari's "Add to Home Screen": full screen, own icon. -->
   <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="overload">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <meta name="apple-mobile-web-app-title" content="Overload">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#F3F1EC" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0E0F10" media="(prefers-color-scheme: dark)">
 
-  <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
-
-  <title>overload</title>
+  <title>Overload</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    /* Shown until Flutter draws its first frame, in the app's own colours,
+       so opening the app never flashes white. */
+    html, body { margin: 0; height: 100%; background: #F3F1EC; }
+    @media (prefers-color-scheme: dark) { html, body { background: #0E0F10; } }
+    #splash {
+      position: fixed; inset: 0; display: flex; align-items: center;
+      justify-content: center; gap: 6px; align-items: flex-end;
+      padding-bottom: calc(50vh - 26px); box-sizing: border-box;
+      transition: opacity .25s ease-out;
+    }
+    #splash i { display: block; width: 12px; border-radius: 3px; background: #17181A; }
+    @media (prefers-color-scheme: dark) { #splash i { background: #EDECE8; } }
+    #splash i:nth-child(1) { height: 22px; }
+    #splash i:nth-child(2) { height: 34px; }
+    #splash i:nth-child(3) { height: 50px; background: #FF6B2C; }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <div id="splash" aria-hidden="true"><i></i><i></i><i></i></div>
+  <script>
+    // Offline: the app must open in a gym basement with no signal.
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js');
+      });
+    }
+    window.addEventListener('flutter-first-frame', function () {
+      var s = document.getElementById('splash');
+      if (!s) return;
+      s.style.opacity = '0';
+      setTimeout(function () { s.remove(); }, 300);
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

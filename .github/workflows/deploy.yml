@@ -1,0 +1,55 @@
+name: Verify and deploy the web app
+# Every push to main is analysed, tested, then published to GitHub Pages.
+# That page is the iPhone app: open it in Safari and "Add to Home Screen".
+# Workout data never leaves the device: it lives in the browser's own
+# storage, so the public site holds code only.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          # Pinned to the SDK the app was built and verified against.
+          flutter-version: 3.44.6
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Analyze and test
+        run: |
+          flutter analyze --no-fatal-infos
+          flutter test
+      # Served from a project path, so every asset must resolve under it.
+      # CanvasKit is bundled (no CDN) so the installed app opens offline.
+      - run: flutter build web --release --base-href /overload/ --no-web-resources-cdn
+      # Flutter's deprecated worker unregisters itself (and ours); the
+      # worker source isn't needed at runtime.
+      - run: rm -f build/web/flutter_service_worker.js build/web/drift_worker.dart
+      - if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v5
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,12 +1,10 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/di/injector.dart';
@@ -30,13 +28,19 @@ class SettingsScreen extends StatelessWidget {
   Future<void> _export(BuildContext context) async {
     try {
       final json = await sl<BackupService>().export();
-      final dir = await getTemporaryDirectory();
       final name = 'overload-${DateFormat('yyyy-MM-dd').format(DateTime.now())}.json';
-      final file = File(p.join(dir.path, name));
-      await file.writeAsString(json);
+      // From memory, not a temp file, so the same code works in the
+      // browser: on iPhone it opens the share sheet ("Save to Files").
       await SharePlus.instance.share(
         ShareParams(
-          files: [XFile(file.path, mimeType: 'application/json')],
+          files: [
+            XFile.fromData(
+              Uint8List.fromList(utf8.encode(json)),
+              name: name,
+              mimeType: 'application/json',
+            ),
+          ],
+          fileNameOverrides: [name],
           subject: 'Overload backup',
         ),
       );
