@@ -107,15 +107,35 @@ class PhotoReviewSheet extends StatefulWidget {
 }
 
 class _PhotoReviewSheetState extends State<PhotoReviewSheet> {
-  late final Future<PhotoEstimate> _estimate = sl<PhotoEstimator>().estimate(
-    widget.bytes,
-    mime: widget.mime,
-    code: sl<SettingsRepository>().inviteCode,
-  );
+  late Future<PhotoEstimate> _estimate = _ask('');
 
   List<double>? _grams;
   List<bool>? _keep;
   bool _saving = false;
+
+  Future<PhotoEstimate> _ask(String hint) => sl<PhotoEstimator>().estimate(
+    widget.bytes,
+    mime: widget.mime,
+    code: sl<SettingsRepository>().inviteCode,
+    hint: hint,
+  );
+
+  /// The AI guessed the wrong dish: the person says what it is, and the
+  /// photo is estimated again with that as a fact.
+  Future<void> _correct() async {
+    final hint = await promptText(
+      context,
+      title: 'What is it?',
+      hint: 'e.g. spinach with oil, سبانخ بزيت',
+      action: 'Estimate again',
+    );
+    if (hint == null || hint.trim().isEmpty || !mounted) return;
+    setState(() {
+      _grams = null;
+      _keep = null;
+      _estimate = _ask(hint);
+    });
+  }
 
   Future<void> _log(PhotoEstimate e) async {
     setState(() => _saving = true);
@@ -238,7 +258,17 @@ class _PhotoReviewSheetState extends State<PhotoReviewSheet> {
                     ],
                   ),
                 ),
-              const SizedBox(height: Space.md),
+              Center(
+                child: TextButton.icon(
+                  onPressed: _saving ? null : _correct,
+                  icon: Icon(Icons.edit_outlined, size: 18, color: c.inkMuted),
+                  label: Text(
+                    'Wrong food? Tell it what it is',
+                    style: TextStyle(color: c.inkMuted, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+              const SizedBox(height: Space.sm),
               Text(
                 '${Fmt.kcal(total.kcal)} kcal  ·  ${total.protein.round()} g protein',
                 textAlign: TextAlign.center,

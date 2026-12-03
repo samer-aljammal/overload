@@ -53,6 +53,7 @@ class PhotoEstimator {
     Uint8List bytes, {
     required String mime,
     required String code,
+    String hint = '',
   }) async {
     if (!available) {
       throw const PhotoEstimateException('Photo estimates are not set up in this build.');
@@ -67,6 +68,8 @@ class PhotoEstimator {
               'code': code,
               'image': base64Encode(bytes),
               'mime': mime,
+              // What the person says the food is; any language.
+              if (hint.trim().isNotEmpty) 'hint': hint.trim(),
               'catalog': [for (final f in foodCatalog) f.name],
             }),
           )

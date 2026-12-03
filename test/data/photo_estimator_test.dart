@@ -76,6 +76,10 @@ void main() {
     expect(sent['code'], 'PPL');
     expect(sent['image'], base64Encode([1, 2, 3]));
     expect((sent['catalog'] as List), contains('Hummus'));
+    expect(sent.containsKey('hint'), isFalse);
+
+    await est.estimate(Uint8List(1), mime: 'image/jpeg', code: 'PPL', hint: ' سبانخ بزيت ');
+    expect(sent['hint'], 'سبانخ بزيت');
   });
 
   test('without an endpoint the feature is unavailable', () {

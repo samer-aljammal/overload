@@ -88,16 +88,25 @@ const schema = {
   required: ["items", "note"],
 };
 
-function prompt(catalog: string[]): string {
+function prompt(catalog: string[], hint: string): string {
   return [
     "You estimate food from a photo for a calorie and protein log.",
     "List each distinct food or drink you can see. For each, estimate the edible weight in grams",
     "from visual cues (plate size ~26 cm, cutlery, hand, container). Give typical values per 100 g",
     "for the food as prepared (cooked weight for cooked food). Include visible oil or sauce in the",
     "dish's values. Syrian and Arabic dishes are common: name them as such (e.g. 'Chicken shawarma",
-    "sandwich', 'Mujaddara').",
-    "If something is clearly in this catalog, put its exact catalog name in catalog_name:",
+    "sandwich', 'Mujaddara'). Cooked leafy greens look alike: spinach in oil (sabanekh bi zeit) has",
+    "whole or roughly chopped leaves and is fairly dry; molokhia is finely minced and soupy. Never",
+    "add an ingredient you cannot see (no meat unless meat is visible).",
+    "Set catalog_name only when the catalog entry is the SAME dish, including its main ingredients;",
+    "a similar dish is not a match (leave it empty and give your own values). Catalog:",
     catalog.slice(0, 400).join("; "),
+    ...(hint
+      ? [
+        `The person eating says this is: "${hint}". Treat that as true for what the food is`,
+        "(it may be in Arabic; name items in English), and estimate the amounts from the photo.",
+      ]
+      : []),
     "If the photo shows no food, return an empty items list and say so in note.",
   ].join("\n");
 }
@@ -108,6 +117,7 @@ async function askGemini(
   image: string,
   mime: string,
   catalog: string[],
+  hint: string,
 ): Promise<Response> {
   return await fetch(API, {
     method: "POST",
@@ -120,7 +130,7 @@ async function askGemini(
       model,
       store: false, // don't keep people's meal photos on Google's side
       input: [
-        { type: "text", text: prompt(catalog) },
+        { type: "text", text: prompt(catalog, hint) },
         { type: "image", data: image, mime_type: mime },
       ],
       response_format: {
@@ -170,6 +180,8 @@ Deno.serve(async (req) => {
   const catalog: string[] = Array.isArray(body?.catalog)
     ? body.catalog.filter((s: unknown) => typeof s === "string").slice(0, 400)
     : [];
+  // Quotes and newlines removed so the hint can't break out of its sentence.
+  const hint = String(body?.hint ?? "").replace(/["\n\r]/g, " ").trim().slice(0, 120);
 
   const models = (Deno.env.get("GEMINI_MODELS") ?? DEFAULT_MODELS)
     .split(",")
@@ -178,7 +190,7 @@ Deno.serve(async (req) => {
 
   let lastStatus = 0;
   for (const model of models) {
-    const res = await askGemini(model, key, image, mime, catalog);
+    const res = await askGemini(model, key, image, mime, catalog, hint);
     lastStatus = res.status;
     // Free-tier quota or overload: try the next (lighter) model.
     if (res.status === 429 || res.status === 503) continue;

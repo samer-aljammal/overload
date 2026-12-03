@@ -133,6 +133,12 @@ final List<Food> foodCatalog = [
   _f('kabsa', 'Chicken kabsa (with rice)', 170, 9, 20, 6, estimate: true),
   _f('maqluba', 'Maqluba', 160, 7, 20, 6, estimate: true),
   _f('molokhia', 'Molokhia with chicken', 90, 7, 4, 5, estimate: true),
+  _f('molokhia_plain', 'Molokhia, no meat', 55, 3, 5, 2.8, estimate: true),
+  // Vegetables cooked in olive oil with onion ("bi zeit"), eaten as a dish.
+  _f('spinach_oil', 'Spinach with olive oil (sabanekh bi zeit)', 95, 2.8, 6, 7, estimate: true),
+  _f('green_beans_oil', 'Green beans in oil (fasolia bi zeit)', 90, 2, 8, 6, estimate: true),
+  _f('okra_oil', 'Okra in oil (bamia bi zeit)', 85, 2, 8, 5.5, estimate: true),
+  _f('chard_oil', 'Chard with olive oil (silq bi zeit)', 85, 2.2, 5, 6.5, estimate: true),
   _f('yabraq', 'Yabraq (stuffed grape leaves)', 150, 3, 20, 7, estimate: true, serving: (25, 'roll')),
   _f('lentil_soup', 'Lentil soup (shorbat adas)', 75, 4, 11, 1.8, estimate: true, serving: (250, 'bowl')),
   _f('fattoush', 'Fattoush', 90, 1.8, 9, 5.5, estimate: true),

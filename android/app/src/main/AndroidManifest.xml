@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only the photo estimate goes online; everything else is on-device. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="Overload"
         android:name="${applicationName}"
