@@ -4,6 +4,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/backup_service.dart';
 import '../../data/body_repository.dart';
 import '../../data/food_repository.dart';
+import '../../data/photo_estimator.dart';
+import '../config.dart';
 import '../../data/program_setup.dart';
 import '../../data/settings_repository.dart';
 import '../../data/training_repository.dart';
@@ -20,6 +22,7 @@ Future<void> configureDependencies({AppDatabase? database}) async {
     ..registerSingleton(TrainingRepository(db))
     ..registerSingleton(BodyRepository(db))
     ..registerSingleton(FoodRepository(db))
+    ..registerSingleton(PhotoEstimator(endpoint: photoEndpoint))
     ..registerSingleton(BackupService(db))
     ..registerSingleton(ProgramSetup(db, sl<TrainingRepository>()));
 }

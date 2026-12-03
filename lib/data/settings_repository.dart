@@ -53,6 +53,16 @@ class SettingsRepository extends ChangeNotifier {
     notifyListeners();
   }
 
+  static const _inviteKey = 'photo_invite_code';
+
+  /// The code that unlocks the photo estimate on the shared server.
+  String get inviteCode => _prefs.getString(_inviteKey) ?? '';
+
+  Future<void> setInviteCode(String code) async {
+    await _prefs.setString(_inviteKey, code.trim());
+    notifyListeners();
+  }
+
   bool get onboarded => _prefs.getBool(_onboardedKey) ?? false;
 
   Future<void> setOnboarded() async {

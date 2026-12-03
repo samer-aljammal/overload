@@ -9,6 +9,8 @@ import '../../core/utils/fmt.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/ui.dart';
 import '../../data/food_repository.dart';
+import '../../data/photo_estimator.dart';
+import 'photo_sheets.dart';
 import '../../data/settings_repository.dart';
 import '../../domain/nutrition.dart';
 import 'food_sheets.dart';
@@ -140,7 +142,32 @@ class _FoodScreenState extends State<FoodScreen> {
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       floatingActionButton: Padding(
         padding: const EdgeInsets.symmetric(horizontal: Space.gutter),
-        child: PrimaryButton(label: 'Add food', icon: Icons.add, onPressed: _add),
+        child: Row(
+          children: [
+            Expanded(
+              child: PrimaryButton(label: 'Add food', icon: Icons.add, onPressed: _add),
+            ),
+            if (sl<PhotoEstimator>().available) ...[
+              const SizedBox(width: Space.sm),
+              Semantics(
+                button: true,
+                label: 'Log from a photo',
+                child: Pressable(
+                  onTap: () => logFromPhoto(context, _day),
+                  child: Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: c.ink,
+                      borderRadius: BorderRadius.circular(Radii.md),
+                    ),
+                    child: Icon(Icons.photo_camera_outlined, color: c.page),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

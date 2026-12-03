@@ -15,6 +15,7 @@ import '../../core/widgets/motion.dart';
 import '../../core/widgets/ui.dart';
 import '../../data/backup_service.dart';
 import '../../data/body_repository.dart';
+import '../../data/photo_estimator.dart';
 import '../../domain/models.dart';
 import '../../domain/nutrition.dart';
 import '../../data/program_setup.dart';
@@ -126,6 +127,30 @@ class SettingsScreen extends StatelessWidget {
             const SizedBox(height: Space.xl),
             const SectionLabel('Daily targets'),
             const _Targets(),
+            if (sl<PhotoEstimator>().available) ...[
+              const SizedBox(height: Space.xl),
+              const SectionLabel('Photo estimates'),
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextFormField(
+                      initialValue: settings.inviteCode,
+                      decoration: const InputDecoration(labelText: 'Invite code'),
+                      onChanged: settings.setInviteCode,
+                    ),
+                    const SizedBox(height: Space.sm),
+                    Text(
+                      'Photos go to Google\'s Gemini (free tier) to recognise the '
+                      'food; they aren\'t stored, but free-tier requests may be '
+                      'used by Google to improve its models. Everything else in '
+                      'the app stays on this phone.',
+                      style: TextStyle(fontSize: 12.5, color: c.inkFaint, height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: Space.xl),
             const SectionLabel('Weight jumps'),
             AppCard(

@@ -1,0 +1,128 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+
+import '../domain/nutrition.dart';
+import 'food_catalog.dart';
+
+/// One food found in a photo: what it is, and how much.
+class PhotoItem {
+  const PhotoItem({required this.food, required this.grams});
+
+  /// A built-in food when the AI matched the catalog (trusted values),
+  /// otherwise the AI's own per-100 g estimate.
+  final Food food;
+  final double grams;
+
+  bool get fromCatalog => food.ref.startsWith('b:');
+}
+
+class PhotoEstimate {
+  const PhotoEstimate({required this.items, required this.note});
+
+  final List<PhotoItem> items;
+  final String note;
+}
+
+/// A failure with a message written for the person holding the phone.
+class PhotoEstimateException implements Exception {
+  const PhotoEstimateException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Sends a photo to the Overload server, which asks Gemini what's on the
+/// plate. The values used for logging come from the built-in catalog
+/// whenever the AI's guess matches a catalog food; the AI only says
+/// *what* and *how much*.
+class PhotoEstimator {
+  PhotoEstimator({required String endpoint, http.Client? client})
+    : _endpoint = endpoint,
+      _client = client ?? http.Client();
+
+  final String _endpoint;
+  final http.Client _client;
+
+  bool get available => _endpoint.isNotEmpty;
+
+  Future<PhotoEstimate> estimate(
+    Uint8List bytes, {
+    required String mime,
+    required String code,
+  }) async {
+    if (!available) {
+      throw const PhotoEstimateException('Photo estimates are not set up in this build.');
+    }
+    final http.Response res;
+    try {
+      res = await _client
+          .post(
+            Uri.parse(_endpoint),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'code': code,
+              'image': base64Encode(bytes),
+              'mime': mime,
+              'catalog': [for (final f in foodCatalog) f.name],
+            }),
+          )
+          .timeout(const Duration(seconds: 60));
+    } on Exception {
+      throw const PhotoEstimateException(
+        'No connection. The photo estimate needs internet — you can still search and log by hand.',
+      );
+    }
+    Map<String, dynamic> body;
+    try {
+      body = jsonDecode(res.body) as Map<String, dynamic>;
+    } on Object {
+      body = const {};
+    }
+    if (res.statusCode != 200) {
+      throw PhotoEstimateException(switch (body['error']) {
+        'bad_code' => 'Wrong invite code. Check it in Settings.',
+        'quota' || 'busy' =>
+          'The free daily limit is used up. It resets tomorrow — log by hand for now.',
+        'bad_image' => 'That image could not be read. Try another photo.',
+        _ => 'The estimate failed. Try again, or log by hand.',
+      });
+    }
+    return parse(body);
+  }
+
+  /// Turns the server's answer into items; pure, so it is unit-tested.
+  static PhotoEstimate parse(Map<String, dynamic> body) {
+    final byName = {for (final f in foodCatalog) f.name.toLowerCase(): f};
+    final items = <PhotoItem>[];
+    for (final raw in (body['items'] as List? ?? const [])) {
+      if (raw is! Map) continue;
+      double n(String k) => (raw[k] as num?)?.toDouble() ?? 0;
+      final grams = n('grams');
+      if (grams <= 0) continue;
+      final match = byName[(raw['catalog_name'] as String? ?? '').toLowerCase().trim()];
+      final name = (raw['name'] as String? ?? 'Food').trim();
+      items.add(
+        PhotoItem(
+          grams: grams.roundToDouble(),
+          food: match ??
+              Food(
+                ref: 'ai:${name.toLowerCase()}',
+                name: name,
+                per100g: Macros(
+                  kcal: n('kcal_per_100g'),
+                  protein: n('protein_per_100g'),
+                  carbs: n('carbs_per_100g'),
+                  fat: n('fat_per_100g'),
+                ),
+                estimate: true,
+              ),
+        ),
+      );
+    }
+    return PhotoEstimate(items: items, note: (body['note'] as String? ?? '').trim());
+  }
+}

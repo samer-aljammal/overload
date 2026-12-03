@@ -1,0 +1,209 @@
+// Overload: photo → food estimate, via Gemini's free tier.
+//
+// The app never holds the Gemini key. It sends a photo plus an invite code
+// here; this function checks the code, asks Gemini what is on the plate and
+// roughly how much, and returns a list the app shows for the user to
+// correct before anything is logged.
+//
+// Secrets (Supabase dashboard → Edge Functions → Secrets):
+//   GEMINI_API_KEY  the free key from Google AI Studio (never in the app)
+//   INVITE_CODE     what friends type in the app's Settings, e.g. PPL2026
+//   GEMINI_MODELS   optional, comma-separated, tried in order on quota errors
+//
+// Deploy with "Verify JWT" OFF: the invite code is the gate, so the app
+// needs no Supabase key.
+
+const API = "https://generativelanguage.googleapis.com/v1beta/interactions";
+const API_REVISION = "2026-05-20";
+const DEFAULT_MODELS = "gemini-3.8-flash,gemini-3.5-flash-lite";
+const MAX_IMAGE_BASE64 = 6_000_000; // ~4.5 MB of JPEG; the app sends ~200 KB
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json" },
+  });
+
+/** Compares without leaking where the strings differ through timing. */
+function sameCode(a: string, b: string): boolean {
+  const x = new TextEncoder().encode(a);
+  const y = new TextEncoder().encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  }
+  return diff === 0;
+}
+
+const schema = {
+  type: "object",
+  properties: {
+    items: {
+      type: "array",
+      description: "Each distinct food or drink visible, largest portion first.",
+      items: {
+        type: "object",
+        properties: {
+          name: {
+            type: "string",
+            description: "Short English name, e.g. 'Rice, white, cooked'.",
+          },
+          catalog_name: {
+            type: "string",
+            description:
+              "Exact name from the provided catalog if one clearly matches, otherwise an empty string.",
+          },
+          grams: {
+            type: "number",
+            description: "Estimated edible weight in grams of this portion.",
+          },
+          kcal_per_100g: { type: "number" },
+          protein_per_100g: { type: "number" },
+          carbs_per_100g: { type: "number" },
+          fat_per_100g: { type: "number" },
+        },
+        required: [
+          "name",
+          "catalog_name",
+          "grams",
+          "kcal_per_100g",
+          "protein_per_100g",
+          "carbs_per_100g",
+          "fat_per_100g",
+        ],
+      },
+    },
+    note: {
+      type: "string",
+      description:
+        "One short sentence on what makes the estimate uncertain (hidden oil, sauce, portion depth), or empty.",
+    },
+  },
+  required: ["items", "note"],
+};
+
+function prompt(catalog: string[]): string {
+  return [
+    "You estimate food from a photo for a calorie and protein log.",
+    "List each distinct food or drink you can see. For each, estimate the edible weight in grams",
+    "from visual cues (plate size ~26 cm, cutlery, hand, container). Give typical values per 100 g",
+    "for the food as prepared (cooked weight for cooked food). Include visible oil or sauce in the",
+    "dish's values. Syrian and Arabic dishes are common: name them as such (e.g. 'Chicken shawarma",
+    "sandwich', 'Mujaddara').",
+    "If something is clearly in this catalog, put its exact catalog name in catalog_name:",
+    catalog.slice(0, 400).join("; "),
+    "If the photo shows no food, return an empty items list and say so in note.",
+  ].join("\n");
+}
+
+async function askGemini(
+  model: string,
+  key: string,
+  image: string,
+  mime: string,
+  catalog: string[],
+): Promise<Response> {
+  return await fetch(API, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": key,
+      "Api-Revision": API_REVISION,
+    },
+    body: JSON.stringify({
+      model,
+      store: false, // don't keep people's meal photos on Google's side
+      input: [
+        { type: "text", text: prompt(catalog) },
+        { type: "image", data: image, mime_type: mime },
+      ],
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema,
+      },
+    }),
+  });
+}
+
+function outputText(body: any): string | null {
+  for (const step of body?.steps ?? []) {
+    if (step?.type !== "model_output") continue;
+    for (const c of step.content ?? []) {
+      if (c?.type === "text" && typeof c.text === "string") return c.text;
+    }
+  }
+  return null;
+}
+
+const num = (v: unknown) =>
+  typeof v === "number" && isFinite(v) && v >= 0 ? v : 0;
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+  if (req.method !== "POST") return json({ error: "method" }, 405);
+
+  const key = Deno.env.get("GEMINI_API_KEY");
+  const invite = Deno.env.get("INVITE_CODE");
+  if (!key || !invite) return json({ error: "server_not_configured" }, 500);
+
+  let body: any;
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "bad_request" }, 400);
+  }
+  const code = String(body?.code ?? "").trim();
+  if (!code || !sameCode(code, invite)) return json({ error: "bad_code" }, 401);
+
+  const image = String(body?.image ?? "");
+  const mime = String(body?.mime ?? "image/jpeg");
+  if (!image || image.length > MAX_IMAGE_BASE64 || !mime.startsWith("image/")) {
+    return json({ error: "bad_image" }, 400);
+  }
+  const catalog: string[] = Array.isArray(body?.catalog)
+    ? body.catalog.filter((s: unknown) => typeof s === "string").slice(0, 400)
+    : [];
+
+  const models = (Deno.env.get("GEMINI_MODELS") ?? DEFAULT_MODELS)
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+
+  let lastStatus = 0;
+  for (const model of models) {
+    const res = await askGemini(model, key, image, mime, catalog);
+    lastStatus = res.status;
+    // Free-tier quota or overload: try the next (lighter) model.
+    if (res.status === 429 || res.status === 503) continue;
+    if (!res.ok) {
+      console.error("gemini", model, res.status, (await res.text()).slice(0, 500));
+      return json({ error: "ai_failed" }, 502);
+    }
+    const text = outputText(await res.json());
+    if (!text) return json({ error: "ai_empty" }, 502);
+    let parsed: any;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      return json({ error: "ai_bad_json" }, 502);
+    }
+    const items = (parsed?.items ?? []).slice(0, 12).map((i: any) => ({
+      name: String(i?.name ?? "Food").slice(0, 80),
+      catalog_name: String(i?.catalog_name ?? "").slice(0, 80),
+      grams: Math.min(num(i?.grams), 3000),
+      kcal_per_100g: Math.min(num(i?.kcal_per_100g), 950),
+      protein_per_100g: Math.min(num(i?.protein_per_100g), 100),
+      carbs_per_100g: Math.min(num(i?.carbs_per_100g), 100),
+      fat_per_100g: Math.min(num(i?.fat_per_100g), 100),
+    }));
+    return json({ items, note: String(parsed?.note ?? "").slice(0, 200), model });
+  }
+  return json({ error: lastStatus === 429 ? "quota" : "busy" }, 429);
+});
