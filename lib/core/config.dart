@@ -3,5 +3,6 @@
 /// code it answers nothing. Empty means the photo feature is hidden.
 const photoEndpoint = String.fromEnvironment(
   'PHOTO_ENDPOINT',
-  defaultValue: '',
+  defaultValue:
+      'https://qhpkefhudrlugtgpebkl.supabase.co/functions/v1/food-photo',
 );

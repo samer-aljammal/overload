@@ -88,6 +88,8 @@ class PhotoEstimator {
         'quota' || 'busy' =>
           'The free daily limit is used up. It resets tomorrow — log by hand for now.',
         'bad_image' => 'That image could not be read. Try another photo.',
+        'server_not_configured' =>
+          'The photo server isn\'t finished setting up yet. Log by hand for now.',
         _ => 'The estimate failed. Try again, or log by hand.',
       });
     }
