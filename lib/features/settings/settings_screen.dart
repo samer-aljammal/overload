@@ -14,6 +14,9 @@ import '../../core/utils/fmt.dart';
 import '../../core/widgets/motion.dart';
 import '../../core/widgets/ui.dart';
 import '../../data/backup_service.dart';
+import '../../data/body_repository.dart';
+import '../../domain/models.dart';
+import '../../domain/nutrition.dart';
 import '../../data/program_setup.dart';
 import '../../data/settings_repository.dart';
 
@@ -121,6 +124,9 @@ class SettingsScreen extends StatelessWidget {
               onChanged: (i) => settings.setThemeMode(ThemeMode.values[i]),
             ),
             const SizedBox(height: Space.xl),
+            const SectionLabel('Daily targets'),
+            const _Targets(),
+            const SizedBox(height: Space.xl),
             const SectionLabel('Weight jumps'),
             AppCard(
               child: Column(
@@ -216,6 +222,107 @@ class SettingsScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Protein and calorie targets, with a protein suggestion from your
+/// latest weigh-in.
+class _Targets extends StatefulWidget {
+  const _Targets();
+
+  @override
+  State<_Targets> createState() => _TargetsState();
+}
+
+class _TargetsState extends State<_Targets> {
+  final _settings = sl<SettingsRepository>();
+  late final _protein = TextEditingController(
+    text: _settings.proteinTarget?.toString() ?? '',
+  );
+  late final _kcal = TextEditingController(
+    text: _settings.calorieTarget?.toString() ?? '',
+  );
+
+  Future<void> _save() => _settings.setTargets(
+    protein: int.tryParse(_protein.text.trim()),
+    calories: int.tryParse(_kcal.text.trim()),
+  );
+
+  @override
+  void dispose() {
+    _protein.dispose();
+    _kcal.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _protein,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Protein (g)'),
+                  onChanged: (_) => _save(),
+                ),
+              ),
+              const SizedBox(width: Space.sm),
+              Expanded(
+                child: TextField(
+                  controller: _kcal,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Calories (kcal)'),
+                  onChanged: (_) => _save(),
+                ),
+              ),
+            ],
+          ),
+          StreamBuilder<List<BodyweightEntry>>(
+            stream: sl<BodyRepository>().watchEntries(),
+            builder: (context, snap) {
+              final latest = snap.data?.lastOrNull;
+              if (latest == null) {
+                return Padding(
+                  padding: const EdgeInsets.only(top: Space.sm),
+                  child: Text(
+                    'Log your bodyweight (Progress tab) for a protein suggestion.',
+                    style: TextStyle(fontSize: 12.5, color: c.inkFaint),
+                  ),
+                );
+              }
+              final p = suggestedProtein(latest.weight);
+              return Padding(
+                padding: const EdgeInsets.only(top: Space.sm),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Suggested: $p g protein (1.8 g × ${Fmt.kg(latest.weight)})',
+                        style: TextStyle(fontSize: 12.5, color: c.inkMuted),
+                      ),
+                    ),
+                    TextButton(
+                      style: TextButton.styleFrom(foregroundColor: c.accent),
+                      onPressed: () {
+                        _protein.text = '$p';
+                        _save();
+                      },
+                      child: const Text('Use'),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
       ),
     );
   }

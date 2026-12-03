@@ -27,6 +27,11 @@ class AppShell extends StatelessWidget {
               label: 'Train',
             ),
             NavigationDestination(
+              icon: Icon(Icons.restaurant_outlined),
+              selectedIcon: Icon(Icons.restaurant),
+              label: 'Food',
+            ),
+            NavigationDestination(
               icon: Icon(Icons.show_chart_outlined),
               selectedIcon: Icon(Icons.show_chart),
               label: 'Progress',

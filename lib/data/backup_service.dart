@@ -39,6 +39,18 @@ class BackupService {
       'bodyweight': (await _db.select(_db.bodyweightEntries).get())
           .map((r) => r.toJson())
           .toList(),
+      'customFoods': (await _db.select(_db.customFoods).get())
+          .map((r) => r.toJson())
+          .toList(),
+      'foodEntries': (await _db.select(_db.foodEntries).get())
+          .map((r) => r.toJson())
+          .toList(),
+      'savedMeals': (await _db.select(_db.savedMeals).get())
+          .map((r) => r.toJson())
+          .toList(),
+      'savedMealItems': (await _db.select(_db.savedMealItems).get())
+          .map((r) => r.toJson())
+          .toList(),
     };
     return const JsonEncoder.withIndent(' ').convert(doc);
   }
@@ -70,6 +82,13 @@ class BackupService {
     final sessions = list('sessions').map(SessionRow.fromJson).toList();
     final sets = list('sessionSets').map(SetRow.fromJson).toList();
     final body = list('bodyweight').map(BodyweightRow.fromJson).toList();
+    // Absent in backups made before the food log existed.
+    final foods = list('customFoods').map(CustomFoodRow.fromJson).toList();
+    final entries = list('foodEntries').map(FoodEntryRow.fromJson).toList();
+    final meals = list('savedMeals').map(SavedMealRow.fromJson).toList();
+    final mealItems = list(
+      'savedMealItems',
+    ).map(SavedMealItemRow.fromJson).toList();
 
     await _db.transaction(() async {
       await wipe();
@@ -80,11 +99,19 @@ class BackupService {
         b.insertAll(_db.sessions, sessions);
         b.insertAll(_db.sessionSets, sets);
         b.insertAll(_db.bodyweightEntries, body);
+        b.insertAll(_db.customFoods, foods);
+        b.insertAll(_db.foodEntries, entries);
+        b.insertAll(_db.savedMeals, meals);
+        b.insertAll(_db.savedMealItems, mealItems);
       });
     });
   }
 
   Future<void> wipe() => _db.transaction(() async {
+    await _db.delete(_db.savedMealItems).go();
+    await _db.delete(_db.savedMeals).go();
+    await _db.delete(_db.foodEntries).go();
+    await _db.delete(_db.customFoods).go();
     await _db.delete(_db.sessionSets).go();
     await _db.delete(_db.sessions).go();
     await _db.delete(_db.dayExercises).go();

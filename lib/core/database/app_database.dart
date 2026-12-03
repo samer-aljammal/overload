@@ -95,6 +95,75 @@ class BodyweightEntries extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// A food you created (values per 100 g).
+@DataClassName('CustomFoodRow')
+class CustomFoods extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  RealColumn get kcal => real()();
+  RealColumn get protein => real()();
+  RealColumn get carbs => real()();
+  RealColumn get fat => real()();
+  RealColumn get servingGrams => real().nullable()();
+  TextColumn get servingName => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// One logged portion. Its totals are stored, not looked up, so editing
+/// or deleting a food later never rewrites what you already ate.
+@DataClassName('FoodEntryRow')
+class FoodEntries extends Table {
+  TextColumn get id => text()();
+
+  /// Local midnight of the day it counts towards.
+  DateTimeColumn get day => dateTime()();
+  DateTimeColumn get loggedAt => dateTime()();
+  TextColumn get name => text()();
+  TextColumn get foodRef => text().nullable()();
+  RealColumn get grams => real()();
+  RealColumn get kcal => real()();
+  RealColumn get protein => real()();
+  RealColumn get carbs => real()();
+  RealColumn get fat => real()();
+  BoolColumn get estimate => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('SavedMealRow')
+class SavedMeals extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// A food inside a saved meal, with its values per 100 g copied in.
+@DataClassName('SavedMealItemRow')
+class SavedMealItems extends Table {
+  TextColumn get id => text()();
+  TextColumn get mealId =>
+      text().references(SavedMeals, #id, onDelete: KeyAction.cascade)();
+  IntColumn get position => integer()();
+  TextColumn get foodRef => text().nullable()();
+  TextColumn get name => text()();
+  RealColumn get grams => real()();
+  RealColumn get kcal => real()();
+  RealColumn get protein => real()();
+  RealColumn get carbs => real()();
+  RealColumn get fat => real()();
+  BoolColumn get estimate => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DriftDatabase(
   tables: [
     Exercises,
@@ -103,6 +172,10 @@ class BodyweightEntries extends Table {
     Sessions,
     SessionSets,
     BodyweightEntries,
+    CustomFoods,
+    FoodEntries,
+    SavedMeals,
+    SavedMealItems,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -122,7 +195,8 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 1;
+  // 1: training. 2: food log.
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -134,6 +208,20 @@ class AppDatabase extends _$AppDatabase {
       await customStatement(
         'CREATE INDEX idx_sets_session ON session_sets (session_id)',
       );
+      await customStatement(
+        'CREATE INDEX idx_food_day ON food_entries (day)',
+      );
+    },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.createTable(customFoods);
+        await m.createTable(foodEntries);
+        await m.createTable(savedMeals);
+        await m.createTable(savedMealItems);
+        await customStatement(
+          'CREATE INDEX idx_food_day ON food_entries (day)',
+        );
+      }
     },
     beforeOpen: (_) async {
       await customStatement('PRAGMA foreign_keys = ON');

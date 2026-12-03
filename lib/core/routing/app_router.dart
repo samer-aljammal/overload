@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../data/settings_repository.dart';
+import '../../features/food/food_screen.dart';
 import '../../features/history/session_report_screen.dart';
 import '../../features/onboarding/welcome_screen.dart';
 import '../../features/program/day_editor_screen.dart';
@@ -37,6 +38,11 @@ GoRouter buildRouter() {
           StatefulShellBranch(
             routes: [
               GoRoute(path: '/today', builder: (_, _) => const TodayScreen()),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/food', builder: (_, _) => const FoodScreen()),
             ],
           ),
           StatefulShellBranch(

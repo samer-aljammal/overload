@@ -31,6 +31,9 @@ abstract final class Fmt {
     return '${_thousands.format(kg.round())} kg';
   }
 
+  /// "1,840" — calories are whole numbers with thousands separators.
+  static String kcal(double v) => _thousands.format(v.round());
+
   /// "+8.2 %", "−1.4 %", "0 %". Uses a real minus sign.
   static String percent(double change) {
     final p = change * 100;

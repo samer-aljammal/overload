@@ -272,6 +272,9 @@ Future<T?> showAppSheet<T>(
 }) {
   return showModalBottomSheet<T>(
     context: context,
+    // Above the whole app, so a sheet opened from a tab covers the tab
+    // bar instead of sliding in behind it.
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (ctx) => Padding(

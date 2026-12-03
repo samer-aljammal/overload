@@ -32,6 +32,27 @@ class SettingsRepository extends ChangeNotifier {
     notifyListeners();
   }
 
+  static const _proteinKey = 'protein_target_g';
+  static const _kcalKey = 'kcal_target';
+
+  /// Daily targets; null until set.
+  int? get proteinTarget => _prefs.getInt(_proteinKey);
+  int? get calorieTarget => _prefs.getInt(_kcalKey);
+
+  Future<void> setTargets({int? protein, int? calories}) async {
+    if (protein == null) {
+      await _prefs.remove(_proteinKey);
+    } else {
+      await _prefs.setInt(_proteinKey, protein);
+    }
+    if (calories == null) {
+      await _prefs.remove(_kcalKey);
+    } else {
+      await _prefs.setInt(_kcalKey, calories);
+    }
+    notifyListeners();
+  }
+
   bool get onboarded => _prefs.getBool(_onboardedKey) ?? false;
 
   Future<void> setOnboarded() async {
