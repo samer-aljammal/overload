@@ -606,7 +606,11 @@ class SaveMealSheet extends StatefulWidget {
 
 class _SaveMealSheetState extends State<SaveMealSheet> {
   final _name = TextEditingController();
-  late final Set<String> _picked = widget.entries.map((e) => e.id).toSet();
+  // Foods not yet in a meal card; if every food already is, all of them.
+  late final Set<String> _picked = () {
+    final loose = widget.entries.where((e) => e.meal == null);
+    return (loose.isEmpty ? widget.entries : loose).map((e) => e.id).toSet();
+  }();
 
   @override
   void dispose() {
@@ -626,7 +630,8 @@ class _SaveMealSheetState extends State<SaveMealSheet> {
           Text('Save as a meal', style: AppText.heading(c)),
           const SizedBox(height: 2),
           Text(
-            'Next time, log all of it with one tap.',
+            'The foods you pick become one card on your day. Next time, log '
+            'it all with one tap from Add food.',
             style: AppText.muted(c),
           ),
           const SizedBox(height: Space.lg),
@@ -666,7 +671,9 @@ class _SaveMealSheetState extends State<SaveMealSheet> {
             onPressed: _name.text.trim().isEmpty || _picked.isEmpty
                 ? null
                 : () async {
-                    await sl<FoodRepository>().saveMeal(_name.text, [
+                    final repo = sl<FoodRepository>();
+                    await repo.groupAsMeal(_picked, _name.text);
+                    await repo.saveMeal(_name.text, [
                       for (final e in widget.entries)
                         if (_picked.contains(e.id))
                           SavedMealItem(

@@ -130,6 +130,10 @@ class FoodEntries extends Table {
   RealColumn get fat => real()();
   BoolColumn get estimate => boolean().withDefault(const Constant(false))();
 
+  /// The meal this was eaten as on its day (e.g. "Breakfast"); entries
+  /// with the same name on a day show together as one card.
+  TextColumn get meal => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -195,8 +199,8 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  // 1: training. 2: food log.
-  int get schemaVersion => 2;
+  // 1: training. 2: food log. 3: meal cards (food_entries.meal).
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -221,6 +225,10 @@ class AppDatabase extends _$AppDatabase {
         await customStatement(
           'CREATE INDEX idx_food_day ON food_entries (day)',
         );
+      }
+      // From v1 the table above was created complete, with this column.
+      if (from == 2) {
+        await m.addColumn(foodEntries, foodEntries.meal);
       }
     },
     beforeOpen: (_) async {

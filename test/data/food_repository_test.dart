@@ -102,6 +102,66 @@ void main() {
     );
   });
 
+  test('saving as a meal groups the foods into one card and keeps it reusable', () async {
+    await repo.logFood(byRef('b:egg'), 100, today);
+    await repo.logFood(byRef('b:banana'), 118, today);
+    await repo.logFood(byRef('b:hummus'), 60, today);
+    final day = await repo.watchDay(today).first;
+    await repo.groupAsMeal(day.take(2).map((e) => e.id), ' Breakfast ');
+    await repo.saveMeal('Breakfast', [
+      for (final e in day.take(2))
+        SavedMealItem(name: e.name, foodRef: e.foodRef, grams: e.grams, per100g: e.per100g),
+    ]);
+
+    final grouped = await repo.watchDay(today).first;
+    expect(grouped.where((e) => e.meal == 'Breakfast'), hasLength(2));
+    expect(grouped.where((e) => e.meal == null), hasLength(1));
+
+    // Same name again replaces the saved meal instead of adding a second.
+    await repo.saveMeal('breakfast', [
+      SavedMealItem(name: 'Egg', foodRef: 'b:egg', grams: 50, per100g: byRef('b:egg').per100g),
+    ]);
+    final meals = await repo.watchMeals().first;
+    expect(meals.single.items, hasLength(1));
+
+    // Logging a saved meal later arrives as its own card.
+    final tomorrow = today.add(const Duration(days: 1));
+    await repo.logMeal(meals.single, tomorrow);
+    expect((await repo.watchDay(tomorrow).first).single.meal, 'breakfast');
+
+    await repo.ungroupMeal(today, 'Breakfast');
+    expect((await repo.watchDay(today).first).every((e) => e.meal == null), isTrue);
+  });
+
+  test('upgrading a version-2 database keeps food entries, not in any meal', () async {
+    final old = AppDatabase(
+      NativeDatabase.memory(
+        setup: (raw) {
+          raw.execute(
+            'CREATE TABLE food_entries (id TEXT NOT NULL PRIMARY KEY, day INTEGER NOT NULL, '
+            'logged_at INTEGER NOT NULL, name TEXT NOT NULL, food_ref TEXT, '
+            'grams REAL NOT NULL, kcal REAL NOT NULL, protein REAL NOT NULL, '
+            'carbs REAL NOT NULL, fat REAL NOT NULL, '
+            'estimate INTEGER NOT NULL DEFAULT 0)',
+          );
+          final d = FoodRepository.dayOf(today).millisecondsSinceEpoch ~/ 1000;
+          final at = today.millisecondsSinceEpoch ~/ 1000;
+          raw.execute(
+            "INSERT INTO food_entries VALUES ('f1', $d, $at, 'Egg', 'b:egg', 50, 72, 6, 0.4, 5, 0)",
+          );
+          raw.userVersion = 2;
+        },
+      ),
+    );
+    final r = FoodRepository(old, clock: () => today);
+    final kept = await r.watchDay(today).first;
+    expect(kept.single.name, 'Egg');
+    expect(kept.single.meal, isNull);
+    await r.groupAsMeal([kept.single.id], 'Breakfast');
+    expect((await r.watchDay(today).first).single.meal, 'Breakfast');
+    await old.close();
+  });
+
   test('backups include the food log', () async {
     await repo.logFood(byRef('b:banana'), 118, today);
     await repo.saveMeal('Snack', [

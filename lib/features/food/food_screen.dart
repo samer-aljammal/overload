@@ -52,6 +52,26 @@ class _FoodScreenState extends State<FoodScreen> {
     if (mounted && _justSaved == name) setState(() => _justSaved = null);
   }
 
+  /// The day in order, with each meal's foods pulled together into one
+  /// block where its first food was logged: a [FoodEntry] or a
+  /// (name, entries) meal.
+  static List<Object> _blocks(List<FoodEntry> entries) {
+    final meals = <String, List<FoodEntry>>{};
+    final out = <Object>[];
+    for (final e in entries) {
+      final name = e.meal;
+      if (name == null) {
+        out.add(e);
+      } else if (meals.containsKey(name)) {
+        meals[name]!.add(e);
+      } else {
+        meals[name] = [e];
+        out.add(name);
+      }
+    }
+    return [for (final b in out) b is String ? (b, meals[b]!) : b];
+  }
+
   Future<void> _edit(FoodEntry e) async {
     final grams = await PortionSheet.show(
       context,
@@ -141,7 +161,7 @@ class _FoodScreenState extends State<FoodScreen> {
                                 Icon(Icons.check_rounded, size: 16, color: c.accent),
                                 const SizedBox(width: 4),
                                 Text(
-                                  'Saved · it\'s under Add food',
+                                  'Saved · reuse it from Add food',
                                   style: TextStyle(
                                     fontSize: 13,
                                     color: c.ink,
@@ -162,8 +182,20 @@ class _FoodScreenState extends State<FoodScreen> {
                             ),
                     ),
                   ),
-                  for (final (i, e) in entries.indexed)
-                    Reveal(index: i, child: _EntryRow(entry: e, onTap: () => _edit(e))),
+                  for (final (i, block) in _blocks(entries).indexed)
+                    Reveal(
+                      index: i,
+                      child: switch (block) {
+                        final FoodEntry e => _EntryRow(entry: e, onTap: () => _edit(e)),
+                        final (String, List<FoodEntry>) meal => _MealCard(
+                          name: meal.$1,
+                          entries: meal.$2,
+                          onTapEntry: _edit,
+                          onUngroup: () => _repo.ungroupMeal(_day, meal.$1),
+                        ),
+                        _ => const SizedBox.shrink(),
+                      },
+                    ),
                 ],
                 const SizedBox(height: Space.xl),
                 _WeekLine(until: _day),
@@ -359,10 +391,13 @@ class _TargetRow extends StatelessWidget {
 }
 
 class _EntryRow extends StatelessWidget {
-  const _EntryRow({required this.entry, required this.onTap});
+  const _EntryRow({required this.entry, required this.onTap, this.last = false});
 
   final FoodEntry entry;
   final VoidCallback onTap;
+
+  /// Inside a meal card the last row has no divider under it.
+  final bool last;
 
   @override
   Widget build(BuildContext context) {
@@ -372,7 +407,9 @@ class _EntryRow extends StatelessWidget {
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: Space.md),
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.line))),
+        decoration: BoxDecoration(
+          border: last ? null : Border(bottom: BorderSide(color: c.line)),
+        ),
         child: Row(
           children: [
             Expanded(
@@ -407,6 +444,76 @@ class _EntryRow extends StatelessWidget {
               style: AppText.number(c, size: 17).copyWith(color: c.inkMuted),
             ),
             Text(' kcal', style: TextStyle(fontSize: 12, color: c.inkFaint)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Foods eaten together, under the name they were saved as.
+class _MealCard extends StatelessWidget {
+  const _MealCard({
+    required this.name,
+    required this.entries,
+    required this.onTapEntry,
+    required this.onUngroup,
+  });
+
+  final String name;
+  final List<FoodEntry> entries;
+  final ValueChanged<FoodEntry> onTapEntry;
+  final VoidCallback onUngroup;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final total = Macros.sum(entries.map((e) => e.macros));
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Space.sm),
+      child: AppCard(
+        padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.sm, Space.xs),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name, style: AppText.heading(c)),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${Fmt.kcal(total.kcal)} kcal  ·  ${total.protein.round()} g protein  ·  '
+                        '${entries.length} food${entries.length == 1 ? '' : 's'}',
+                        style: TextStyle(fontSize: 13, color: c.inkMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                PopupMenuButton<void>(
+                  tooltip: 'Meal options',
+                  icon: Icon(Icons.more_horiz_rounded, color: c.inkMuted),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(onTap: onUngroup, child: const Text('Ungroup')),
+                  ],
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: Space.sm),
+              child: Column(
+                children: [
+                  for (final (i, e) in entries.indexed)
+                    _EntryRow(
+                      entry: e,
+                      onTap: () => onTapEntry(e),
+                      last: i == entries.length - 1,
+                    ),
+                ],
+              ),
+            ),
           ],
         ),
       ),

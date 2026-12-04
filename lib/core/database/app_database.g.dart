@@ -2805,6 +2805,15 @@ class $FoodEntriesTable extends FoodEntries
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _mealMeta = const VerificationMeta('meal');
+  @override
+  late final GeneratedColumn<String> meal = GeneratedColumn<String>(
+    'meal',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2818,6 +2827,7 @@ class $FoodEntriesTable extends FoodEntries
     carbs,
     fat,
     estimate,
+    meal,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2912,6 +2922,12 @@ class $FoodEntriesTable extends FoodEntries
         estimate.isAcceptableOrUnknown(data['estimate']!, _estimateMeta),
       );
     }
+    if (data.containsKey('meal')) {
+      context.handle(
+        _mealMeta,
+        meal.isAcceptableOrUnknown(data['meal']!, _mealMeta),
+      );
+    }
     return context;
   }
 
@@ -2965,6 +2981,10 @@ class $FoodEntriesTable extends FoodEntries
         DriftSqlType.bool,
         data['${effectivePrefix}estimate'],
       )!,
+      meal: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}meal'],
+      ),
     );
   }
 
@@ -2988,6 +3008,10 @@ class FoodEntryRow extends DataClass implements Insertable<FoodEntryRow> {
   final double carbs;
   final double fat;
   final bool estimate;
+
+  /// The meal this was eaten as on its day (e.g. "Breakfast"); entries
+  /// with the same name on a day show together as one card.
+  final String? meal;
   const FoodEntryRow({
     required this.id,
     required this.day,
@@ -3000,6 +3024,7 @@ class FoodEntryRow extends DataClass implements Insertable<FoodEntryRow> {
     required this.carbs,
     required this.fat,
     required this.estimate,
+    this.meal,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3017,6 +3042,9 @@ class FoodEntryRow extends DataClass implements Insertable<FoodEntryRow> {
     map['carbs'] = Variable<double>(carbs);
     map['fat'] = Variable<double>(fat);
     map['estimate'] = Variable<bool>(estimate);
+    if (!nullToAbsent || meal != null) {
+      map['meal'] = Variable<String>(meal);
+    }
     return map;
   }
 
@@ -3035,6 +3063,7 @@ class FoodEntryRow extends DataClass implements Insertable<FoodEntryRow> {
       carbs: Value(carbs),
       fat: Value(fat),
       estimate: Value(estimate),
+      meal: meal == null && nullToAbsent ? const Value.absent() : Value(meal),
     );
   }
 
@@ -3055,6 +3084,7 @@ class FoodEntryRow extends DataClass implements Insertable<FoodEntryRow> {
       carbs: serializer.fromJson<double>(json['carbs']),
       fat: serializer.fromJson<double>(json['fat']),
       estimate: serializer.fromJson<bool>(json['estimate']),
+      meal: serializer.fromJson<String?>(json['meal']),
     );
   }
   @override
@@ -3072,6 +3102,7 @@ class FoodEntryRow extends DataClass implements Insertable<FoodEntryRow> {
       'carbs': serializer.toJson<double>(carbs),
       'fat': serializer.toJson<double>(fat),
       'estimate': serializer.toJson<bool>(estimate),
+      'meal': serializer.toJson<String?>(meal),
     };
   }
 
@@ -3087,6 +3118,7 @@ class FoodEntryRow extends DataClass implements Insertable<FoodEntryRow> {
     double? carbs,
     double? fat,
     bool? estimate,
+    Value<String?> meal = const Value.absent(),
   }) => FoodEntryRow(
     id: id ?? this.id,
     day: day ?? this.day,
@@ -3099,6 +3131,7 @@ class FoodEntryRow extends DataClass implements Insertable<FoodEntryRow> {
     carbs: carbs ?? this.carbs,
     fat: fat ?? this.fat,
     estimate: estimate ?? this.estimate,
+    meal: meal.present ? meal.value : this.meal,
   );
   FoodEntryRow copyWithCompanion(FoodEntriesCompanion data) {
     return FoodEntryRow(
@@ -3113,6 +3146,7 @@ class FoodEntryRow extends DataClass implements Insertable<FoodEntryRow> {
       carbs: data.carbs.present ? data.carbs.value : this.carbs,
       fat: data.fat.present ? data.fat.value : this.fat,
       estimate: data.estimate.present ? data.estimate.value : this.estimate,
+      meal: data.meal.present ? data.meal.value : this.meal,
     );
   }
 
@@ -3129,7 +3163,8 @@ class FoodEntryRow extends DataClass implements Insertable<FoodEntryRow> {
           ..write('protein: $protein, ')
           ..write('carbs: $carbs, ')
           ..write('fat: $fat, ')
-          ..write('estimate: $estimate')
+          ..write('estimate: $estimate, ')
+          ..write('meal: $meal')
           ..write(')'))
         .toString();
   }
@@ -3147,6 +3182,7 @@ class FoodEntryRow extends DataClass implements Insertable<FoodEntryRow> {
     carbs,
     fat,
     estimate,
+    meal,
   );
   @override
   bool operator ==(Object other) =>
@@ -3162,7 +3198,8 @@ class FoodEntryRow extends DataClass implements Insertable<FoodEntryRow> {
           other.protein == this.protein &&
           other.carbs == this.carbs &&
           other.fat == this.fat &&
-          other.estimate == this.estimate);
+          other.estimate == this.estimate &&
+          other.meal == this.meal);
 }
 
 class FoodEntriesCompanion extends UpdateCompanion<FoodEntryRow> {
@@ -3177,6 +3214,7 @@ class FoodEntriesCompanion extends UpdateCompanion<FoodEntryRow> {
   final Value<double> carbs;
   final Value<double> fat;
   final Value<bool> estimate;
+  final Value<String?> meal;
   final Value<int> rowid;
   const FoodEntriesCompanion({
     this.id = const Value.absent(),
@@ -3190,6 +3228,7 @@ class FoodEntriesCompanion extends UpdateCompanion<FoodEntryRow> {
     this.carbs = const Value.absent(),
     this.fat = const Value.absent(),
     this.estimate = const Value.absent(),
+    this.meal = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   FoodEntriesCompanion.insert({
@@ -3204,6 +3243,7 @@ class FoodEntriesCompanion extends UpdateCompanion<FoodEntryRow> {
     required double carbs,
     required double fat,
     this.estimate = const Value.absent(),
+    this.meal = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        day = Value(day),
@@ -3226,6 +3266,7 @@ class FoodEntriesCompanion extends UpdateCompanion<FoodEntryRow> {
     Expression<double>? carbs,
     Expression<double>? fat,
     Expression<bool>? estimate,
+    Expression<String>? meal,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3240,6 +3281,7 @@ class FoodEntriesCompanion extends UpdateCompanion<FoodEntryRow> {
       if (carbs != null) 'carbs': carbs,
       if (fat != null) 'fat': fat,
       if (estimate != null) 'estimate': estimate,
+      if (meal != null) 'meal': meal,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3256,6 +3298,7 @@ class FoodEntriesCompanion extends UpdateCompanion<FoodEntryRow> {
     Value<double>? carbs,
     Value<double>? fat,
     Value<bool>? estimate,
+    Value<String?>? meal,
     Value<int>? rowid,
   }) {
     return FoodEntriesCompanion(
@@ -3270,6 +3313,7 @@ class FoodEntriesCompanion extends UpdateCompanion<FoodEntryRow> {
       carbs: carbs ?? this.carbs,
       fat: fat ?? this.fat,
       estimate: estimate ?? this.estimate,
+      meal: meal ?? this.meal,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3310,6 +3354,9 @@ class FoodEntriesCompanion extends UpdateCompanion<FoodEntryRow> {
     if (estimate.present) {
       map['estimate'] = Variable<bool>(estimate.value);
     }
+    if (meal.present) {
+      map['meal'] = Variable<String>(meal.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3330,6 +3377,7 @@ class FoodEntriesCompanion extends UpdateCompanion<FoodEntryRow> {
           ..write('carbs: $carbs, ')
           ..write('fat: $fat, ')
           ..write('estimate: $estimate, ')
+          ..write('meal: $meal, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6828,6 +6876,7 @@ typedef $$FoodEntriesTableCreateCompanionBuilder =
       required double carbs,
       required double fat,
       Value<bool> estimate,
+      Value<String?> meal,
       Value<int> rowid,
     });
 typedef $$FoodEntriesTableUpdateCompanionBuilder =
@@ -6843,6 +6892,7 @@ typedef $$FoodEntriesTableUpdateCompanionBuilder =
       Value<double> carbs,
       Value<double> fat,
       Value<bool> estimate,
+      Value<String?> meal,
       Value<int> rowid,
     });
 
@@ -6907,6 +6957,11 @@ class $$FoodEntriesTableFilterComposer
 
   ColumnFilters<bool> get estimate => $composableBuilder(
     column: $table.estimate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get meal => $composableBuilder(
+    column: $table.meal,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -6974,6 +7029,11 @@ class $$FoodEntriesTableOrderingComposer
     column: $table.estimate,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get meal => $composableBuilder(
+    column: $table.meal,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$FoodEntriesTableAnnotationComposer
@@ -7017,6 +7077,9 @@ class $$FoodEntriesTableAnnotationComposer
 
   GeneratedColumn<bool> get estimate =>
       $composableBuilder(column: $table.estimate, builder: (column) => column);
+
+  GeneratedColumn<String> get meal =>
+      $composableBuilder(column: $table.meal, builder: (column) => column);
 }
 
 class $$FoodEntriesTableTableManager
@@ -7061,6 +7124,7 @@ class $$FoodEntriesTableTableManager
                 Value<double> carbs = const Value.absent(),
                 Value<double> fat = const Value.absent(),
                 Value<bool> estimate = const Value.absent(),
+                Value<String?> meal = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => FoodEntriesCompanion(
                 id: id,
@@ -7074,6 +7138,7 @@ class $$FoodEntriesTableTableManager
                 carbs: carbs,
                 fat: fat,
                 estimate: estimate,
+                meal: meal,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -7089,6 +7154,7 @@ class $$FoodEntriesTableTableManager
                 required double carbs,
                 required double fat,
                 Value<bool> estimate = const Value.absent(),
+                Value<String?> meal = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => FoodEntriesCompanion.insert(
                 id: id,
@@ -7102,6 +7168,7 @@ class $$FoodEntriesTableTableManager
                 carbs: carbs,
                 fat: fat,
                 estimate: estimate,
+                meal: meal,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

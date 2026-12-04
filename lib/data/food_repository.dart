@@ -16,7 +16,11 @@ class FoodEntry {
     required this.grams,
     required this.macros,
     required this.estimate,
+    this.meal,
   });
+
+  /// The meal card this belongs to on its day, e.g. "Breakfast".
+  final String? meal;
 
   final String id;
   final DateTime day;
@@ -188,6 +192,7 @@ class FoodRepository {
     grams: r.grams,
     macros: Macros(kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat),
     estimate: r.estimate,
+    meal: r.meal,
   );
 
   Future<void> log({
@@ -197,6 +202,7 @@ class FoodRepository {
     required double grams,
     required Macros per100g,
     bool estimate = false,
+    String? meal,
   }) {
     final m = per100g.forGrams(grams);
     final now = _now();
@@ -218,6 +224,7 @@ class FoodRepository {
             carbs: m.carbs,
             fat: m.fat,
             estimate: Value(estimate),
+            meal: Value(meal),
           ),
         );
   }
@@ -246,6 +253,17 @@ class FoodRepository {
 
   Future<void> deleteEntry(String id) =>
       (_db.delete(_db.foodEntries)..where((e) => e.id.equals(id))).go();
+
+  /// Puts these entries together under one meal card, e.g. "Breakfast".
+  Future<void> groupAsMeal(Iterable<String> entryIds, String name) =>
+      (_db.update(_db.foodEntries)..where((e) => e.id.isIn(entryIds.toList())))
+          .write(FoodEntriesCompanion(meal: Value(name.trim())));
+
+  /// Splits a meal card on [day] back into single entries.
+  Future<void> ungroupMeal(DateTime day, String name) =>
+      (_db.update(_db.foodEntries)
+            ..where((e) => e.day.equals(dayOf(day)) & e.meal.equals(name)))
+          .write(const FoodEntriesCompanion(meal: Value(null)));
 
   // ---------------------------------------------------------------------
   // Saved meals
@@ -289,12 +307,17 @@ class FoodRepository {
   }
 
   /// Saves [items] as a meal (replacing [id] when editing one).
+  /// Saving under a name that already exists replaces that meal, so
+  /// "Breakfast" never shows up twice.
   Future<void> saveMeal(String name, List<SavedMealItem> items, {String? id}) =>
       _db.transaction(() async {
+        final sameName = await (_db.select(_db.savedMeals)
+              ..where((m) => m.name.lower().equals(name.trim().toLowerCase())))
+            .get();
+        await (_db.delete(_db.savedMeals)
+              ..where((m) => m.id.isIn([?id, ...sameName.map((m) => m.id)])))
+            .go();
         final mealId = id ?? _uuid.v4();
-        if (id != null) {
-          await (_db.delete(_db.savedMeals)..where((m) => m.id.equals(id))).go();
-        }
         await _db
             .into(_db.savedMeals)
             .insert(
@@ -328,7 +351,7 @@ class FoodRepository {
   Future<void> deleteMeal(String id) =>
       (_db.delete(_db.savedMeals)..where((m) => m.id.equals(id))).go();
 
-  /// Logs every item of a saved meal on [day].
+  /// Logs every item of a saved meal on [day], as one meal card.
   Future<void> logMeal(SavedMeal meal, DateTime day) =>
       _db.transaction(() async {
         for (final i in meal.items) {
@@ -339,6 +362,7 @@ class FoodRepository {
             grams: i.grams,
             per100g: i.per100g,
             estimate: i.estimate,
+            meal: meal.name,
           );
         }
       });
