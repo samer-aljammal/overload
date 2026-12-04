@@ -16,7 +16,10 @@
 const API = "https://generativelanguage.googleapis.com/v1beta/interactions";
 const API_REVISION = "2026-05-20";
 const DEFAULT_MODELS = "gemini-3.8-flash,gemini-3.5-flash-lite";
-const MAX_IMAGE_BASE64 = 6_000_000; // ~4.5 MB of JPEG; the app sends ~200 KB
+const MAX_IMAGE_BASE64 = 6_000_000; // all photos together; the app sends ~200 KB each
+const MAX_PHOTOS = 4;
+
+type Photo = { data: string; mime: string };
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -93,9 +96,15 @@ const schema = {
   required: ["items", "note"],
 };
 
-function prompt(catalog: string[], hint: string): string {
+function prompt(catalog: string[], hint: string, photos: number): string {
   return [
     "You estimate food from a photo for a calorie and protein log.",
+    ...(photos > 1
+      ? [
+        `There are ${photos} photos of ONE meal (different plates or angles). List every food`,
+        "across all of them, but count a food only once if it appears in more than one photo.",
+      ]
+      : []),
     "List each distinct food or drink you can see. For each, estimate the edible weight in grams",
     "from visual cues (plate size ~26 cm, cutlery, hand, container). Give typical values per 100 g",
     "for the food as prepared (cooked weight for cooked food). Include visible oil or sauce in the",
@@ -123,8 +132,7 @@ function prompt(catalog: string[], hint: string): string {
 async function askGemini(
   model: string,
   key: string,
-  image: string,
-  mime: string,
+  images: Photo[],
   catalog: string[],
   hint: string,
 ): Promise<Response> {
@@ -137,9 +145,10 @@ async function askGemini(
     },
     body: JSON.stringify({
       model,
-      store: false, // don't keep people's meal photos on Google's side      input: [
-        { type: "text", text: prompt(catalog, hint) },
-        { type: "image", data: image, mime_type: mime },
+      store: false, // don't keep people's meal photos on Google's side
+      input: [
+        { type: "text", text: prompt(catalog, hint, images.length) },
+        ...images.map((p) => ({ type: "image", data: p.data, mime_type: p.mime })),
       ],
       response_format: {
         type: "text",
@@ -180,9 +189,17 @@ Deno.serve(async (req) => {
   const code = String(body?.code ?? "").trim();
   if (!code || !sameCode(code, invite)) return json({ error: "bad_code" }, 401);
 
-  const image = String(body?.image ?? "");
-  const mime = String(body?.mime ?? "image/jpeg");
-  if (!image || image.length > MAX_IMAGE_BASE64 || !mime.startsWith("image/")) {
+  // Several photos of one meal (`images`), or the older single `image`.
+  const images: Photo[] = (Array.isArray(body?.images)
+    ? body.images
+    : [{ data: body?.image, mime: body?.mime }])
+    .slice(0, MAX_PHOTOS)
+    .map((p: any) => ({ data: String(p?.data ?? ""), mime: String(p?.mime ?? "image/jpeg") }));
+  if (
+    images.length === 0 ||
+    images.some((p) => !p.data || !p.mime.startsWith("image/")) ||
+    images.reduce((n, p) => n + p.data.length, 0) > MAX_IMAGE_BASE64
+  ) {
     return json({ error: "bad_image" }, 400);
   }
   const catalog: string[] = Array.isArray(body?.catalog)
@@ -199,7 +216,7 @@ Deno.serve(async (req) => {
   const started = Date.now();
   let lastStatus = 0;
   for (const model of models) {
-    const res = await askGemini(model, key, image, mime, catalog, hint);
+    const res = await askGemini(model, key, images, catalog, hint);
     lastStatus = res.status;
     // Free-tier quota or overload: try the next (lighter) model.
     if (res.status === 429 || res.status === 503) continue;

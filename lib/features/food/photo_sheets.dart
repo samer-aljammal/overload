@@ -28,78 +28,198 @@ Future<void> logFromPhoto(BuildContext context, DateTime day) async {
   }
   if (!context.mounted) return;
 
-  final source = await showAppSheet<ImageSource>(
+  final photos = await showAppSheet<List<MealPhoto>>(
     context,
-    builder: (ctx) {
-      final c = ctx.colors;
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Photo of your meal', style: AppText.heading(c)),
-          const SizedBox(height: 2),
-          Text(
-            'Take it from above, with the whole plate in view. You check '
-            'and fix the amounts before anything is logged.',
-            style: AppText.muted(c),
+    builder: (_) => const _PhotoCollectSheet(),
+  );
+  if (photos == null || photos.isEmpty || !context.mounted) return;
+  await PhotoReviewSheet.show(context, photos: photos, day: day);
+}
+
+/// Up to [room] photos from the camera or gallery. Resized on the phone:
+/// ~200 KB each uploads fast on a weak connection and is plenty for
+/// recognising food.
+Future<List<MealPhoto>> _pick(ImageSource source, int room) async {
+  const size = 1280.0;
+  const quality = 80;
+  final picker = ImagePicker();
+  final files = source == ImageSource.gallery && room > 1
+      ? await picker.pickMultiImage(
+          maxWidth: size,
+          maxHeight: size,
+          imageQuality: quality,
+          limit: room,
+        )
+      : [
+          ?await picker.pickImage(
+            source: source,
+            maxWidth: size,
+            maxHeight: size,
+            imageQuality: quality,
           ),
-          const SizedBox(height: Space.xl),
+        ];
+  return [
+    for (final f in files.take(room))
+      (bytes: await f.readAsBytes(), mime: f.mimeType ?? 'image/jpeg'),
+  ];
+}
+
+/// One meal can be several plates: collect a photo of each, then estimate
+/// them together in one request.
+class _PhotoCollectSheet extends StatefulWidget {
+  const _PhotoCollectSheet();
+
+  @override
+  State<_PhotoCollectSheet> createState() => _PhotoCollectSheetState();
+}
+
+class _PhotoCollectSheetState extends State<_PhotoCollectSheet> {
+  final _photos = <MealPhoto>[];
+
+  int get _room => PhotoEstimator.maxPhotos - _photos.length;
+
+  Future<void> _add(ImageSource source) async {
+    final picked = await _pick(source, _room);
+    if (mounted && picked.isNotEmpty) setState(() => _photos.addAll(picked));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final any = _photos.isNotEmpty;
+    final full = _room == 0;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Photo of your meal', style: AppText.heading(c)),
+        const SizedBox(height: 2),
+        Text(
+          any
+              ? full
+                    ? 'That\'s the most for one meal. Estimate them together.'
+                    : 'Another plate? Add it, or estimate now.'
+              : 'Take it from above, with the whole plate in view. Eating a few '
+                    'things? Add a photo of each plate. You check and fix the '
+                    'amounts before anything is logged.',
+          style: AppText.muted(c),
+        ),
+        if (any) ...[
+          const SizedBox(height: Space.lg),
+          Wrap(
+            spacing: Space.sm,
+            runSpacing: Space.sm,
+            children: [
+              for (var i = 0; i < _photos.length; i++)
+                _Thumb(
+                  bytes: _photos[i].bytes,
+                  onRemove: () => setState(() => _photos.removeAt(i)),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: Space.xl),
+        if (any) ...[
+          PrimaryButton(
+            label: _photos.length == 1 ? 'Estimate' : 'Estimate ${_photos.length} photos',
+            icon: Icons.arrow_forward_rounded,
+            onPressed: () => Navigator.pop(context, List.of(_photos)),
+          ),
+          if (!full) ...[
+            const SizedBox(height: Space.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: SecondaryButton(
+                    label: 'Take another',
+                    icon: Icons.photo_camera_outlined,
+                    onPressed: () => _add(ImageSource.camera),
+                  ),
+                ),
+                const SizedBox(width: Space.sm),
+                Expanded(
+                  child: SecondaryButton(
+                    label: 'From photos',
+                    icon: Icons.photo_library_outlined,
+                    onPressed: () => _add(ImageSource.gallery),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ] else ...[
           PrimaryButton(
             label: 'Take photo',
             icon: Icons.photo_camera_outlined,
-            onPressed: () => Navigator.pop(ctx, ImageSource.camera),
+            onPressed: () => _add(ImageSource.camera),
           ),
           const SizedBox(height: Space.sm),
           SecondaryButton(
             label: 'Choose from photos',
             icon: Icons.photo_library_outlined,
-            onPressed: () => Navigator.pop(ctx, ImageSource.gallery),
+            onPressed: () => _add(ImageSource.gallery),
           ),
         ],
-      );
-    },
-  );
-  if (source == null) return;
+      ],
+    );
+  }
+}
 
-  // Resized on the phone: ~200 KB uploads fast on a weak connection and
-  // is plenty for recognising food.
-  final file = await ImagePicker().pickImage(
-    source: source,
-    maxWidth: 1280,
-    maxHeight: 1280,
-    imageQuality: 80,
-  );
-  if (file == null || !context.mounted) return;
-  final bytes = await file.readAsBytes();
-  if (!context.mounted) return;
-  await PhotoReviewSheet.show(
-    context,
-    bytes: bytes,
-    mime: file.mimeType ?? 'image/jpeg',
-    day: day,
-  );
+class _Thumb extends StatelessWidget {
+  const _Thumb({required this.bytes, required this.onRemove});
+
+  final Uint8List bytes;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(Radii.md),
+          child: Image.memory(bytes, width: 72, height: 72, fit: BoxFit.cover),
+        ),
+        Positioned(
+          top: -6,
+          right: -6,
+          child: Semantics(
+            label: 'Remove photo',
+            button: true,
+            child: GestureDetector(
+              onTap: onRemove,
+              child: Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  color: c.ink,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.page, width: 2),
+                ),
+                child: Icon(Icons.close_rounded, size: 15, color: c.page),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class PhotoReviewSheet extends StatefulWidget {
-  const PhotoReviewSheet({
-    super.key,
-    required this.bytes,
-    required this.mime,
-    required this.day,
-  });
+  const PhotoReviewSheet({super.key, required this.photos, required this.day});
 
-  final Uint8List bytes;
-  final String mime;
+  final List<MealPhoto> photos;
   final DateTime day;
 
   static Future<void> show(
     BuildContext context, {
-    required Uint8List bytes,
-    required String mime,
+    required List<MealPhoto> photos,
     required DateTime day,
   }) => showAppSheet<void>(
     context,
-    builder: (_) => PhotoReviewSheet(bytes: bytes, mime: mime, day: day),
+    builder: (_) => PhotoReviewSheet(photos: photos, day: day),
   );
 
   @override
@@ -113,9 +233,11 @@ class _PhotoReviewSheetState extends State<PhotoReviewSheet> {
   List<bool>? _keep;
   bool _saving = false;
 
+  /// What the person said the food is, if they corrected the AI.
+  String _hint = '';
+
   Future<PhotoEstimate> _ask(String hint) => sl<PhotoEstimator>().estimate(
-    widget.bytes,
-    mime: widget.mime,
+    widget.photos,
     code: sl<SettingsRepository>().inviteCode,
     hint: hint,
   );
@@ -133,7 +255,8 @@ class _PhotoReviewSheetState extends State<PhotoReviewSheet> {
     setState(() {
       _grams = null;
       _keep = null;
-      _estimate = _ask(hint);
+      _hint = hint.trim();
+      _estimate = _ask(_hint);
     });
   }
 
@@ -155,25 +278,62 @@ class _PhotoReviewSheetState extends State<PhotoReviewSheet> {
       child: FutureBuilder<PhotoEstimate>(
         future: _estimate,
         builder: (context, snap) {
+          final loading = snap.connectionState != ConnectionState.done;
           final header = Row(
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(Radii.md),
-                child: Image.memory(widget.bytes, width: 64, height: 64, fit: BoxFit.cover),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(Radii.md),
+                    child: Image.memory(
+                      widget.photos.first.bytes,
+                      width: 64,
+                      height: 64,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  if (widget.photos.length > 1)
+                    Positioned(
+                      right: -6,
+                      bottom: -6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: c.ink,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: c.page, width: 2),
+                        ),
+                        child: Text(
+                          '${widget.photos.length}',
+                          style: TextStyle(
+                            color: c.page,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(width: Space.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('From your photo', style: AppText.heading(c)),
+                    Text(
+                      widget.photos.length == 1 ? 'From your photo' : 'From your photos',
+                      style: AppText.heading(c),
+                    ),
                     const SizedBox(height: 2),
                     Text(
-                      snap.hasData
-                          ? 'Check the amounts — photos can\'t see weight well.'
+                      loading
+                          ? _hint.isEmpty
+                                ? 'Looking at your plate… this can take up to a minute.'
+                                : 'Estimating again as “$_hint”… up to a minute.'
                           : snap.hasError
                           ? 'Couldn\'t estimate this one.'
-                          : 'Looking at your plate… this can take up to a minute.',
+                          : 'Check the amounts — photos can\'t see weight well.',
                       style: AppText.muted(c),
                     ),
                   ],
@@ -182,22 +342,9 @@ class _PhotoReviewSheetState extends State<PhotoReviewSheet> {
             ],
           );
 
-          if (snap.hasError) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                header,
-                const SizedBox(height: Space.xl),
-                AppCard(
-                  color: c.surfaceRaised,
-                  child: Text(snap.error.toString(), style: AppText.body(c)),
-                ),
-                const Spacer(),
-                SecondaryButton(label: 'Close', onPressed: () => Navigator.pop(context)),
-              ],
-            );
-          }
-          if (!snap.hasData) {
+          // Checked first: after "Wrong food?" the old answer is still in
+          // the snapshot while the new one loads.
+          if (loading) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -213,7 +360,21 @@ class _PhotoReviewSheetState extends State<PhotoReviewSheet> {
               ],
             );
           }
-
+          if (snap.hasError) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                header,
+                const SizedBox(height: Space.xl),
+                AppCard(
+                  color: c.surfaceRaised,
+                  child: Text(snap.error.toString(), style: AppText.body(c)),
+                ),
+                const Spacer(),
+                SecondaryButton(label: 'Close', onPressed: () => Navigator.pop(context)),
+              ],
+            );
+          }
           final e = snap.data!;
           _grams ??= [for (final i in e.items) i.grams];
           _keep ??= List.filled(e.items.length, true);

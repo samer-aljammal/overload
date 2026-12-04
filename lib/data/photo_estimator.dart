@@ -7,6 +7,9 @@ import 'package:http/http.dart' as http;
 import '../domain/nutrition.dart';
 import 'food_catalog.dart';
 
+/// One picture of the meal, already resized on the phone.
+typedef MealPhoto = ({Uint8List bytes, String mime});
+
 /// One food found in a photo: what it is, and how much.
 class PhotoItem {
   const PhotoItem({required this.food, required this.grams, this.arabicName = ''});
@@ -54,9 +57,11 @@ class PhotoEstimator {
 
   bool get available => _endpoint.isNotEmpty;
 
+  /// Most photos sent at once: one meal, a few plates.
+  static const maxPhotos = 4;
+
   Future<PhotoEstimate> estimate(
-    Uint8List bytes, {
-    required String mime,
+    List<MealPhoto> photos, {
     required String code,
     String hint = '',
   }) async {
@@ -71,8 +76,10 @@ class PhotoEstimator {
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({
               'code': code,
-              'image': base64Encode(bytes),
-              'mime': mime,
+              'images': [
+                for (final p in photos.take(maxPhotos))
+                  {'data': base64Encode(p.bytes), 'mime': p.mime},
+              ],
               // What the person says the food is; any language.
               if (hint.trim().isNotEmpty) 'hint': hint.trim(),
               'catalog': [for (final f in foodCatalog) f.name],

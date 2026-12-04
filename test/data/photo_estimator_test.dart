@@ -54,7 +54,7 @@ void main() {
         ),
       );
       try {
-        await est.estimate(Uint8List(3), mime: 'image/jpeg', code: 'x');
+        await est.estimate([(bytes: Uint8List(3), mime: 'image/jpeg')], code: 'x');
         return 'no error';
       } on PhotoEstimateException catch (e) {
         return e.message;
@@ -75,14 +75,18 @@ void main() {
         return http.Response(jsonEncode({'items': [], 'note': ''}), 200);
       }),
     );
-    await est.estimate(Uint8List.fromList([1, 2, 3]), mime: 'image/jpeg', code: 'PPL');
+    await est.estimate([(bytes: Uint8List.fromList([1, 2, 3]), mime: 'image/jpeg')], code: 'PPL');
     expect(sent['code'], 'PPL');
-    expect(sent['image'], base64Encode([1, 2, 3]));
+    expect(sent['images'], [
+      {'data': base64Encode([1, 2, 3]), 'mime': 'image/jpeg'},
+    ]);
     expect((sent['catalog'] as List), contains('Hummus'));
     expect(sent.containsKey('hint'), isFalse);
 
-    await est.estimate(Uint8List(1), mime: 'image/jpeg', code: 'PPL', hint: ' سبانخ بزيت ');
+    final one = (bytes: Uint8List(1), mime: 'image/png');
+    await est.estimate(List.filled(6, one), code: 'PPL', hint: ' سبانخ بزيت ');
     expect(sent['hint'], 'سبانخ بزيت');
+    expect(sent['images'], hasLength(PhotoEstimator.maxPhotos)); // capped
   });
 
   test('without an endpoint the feature is unavailable', () {
