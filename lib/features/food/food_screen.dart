@@ -40,6 +40,18 @@ class _FoodScreenState extends State<FoodScreen> {
   // would only cover the button you tap next.
   Future<void> _add() => AddFoodSheet.show(context, _day);
 
+  /// Name of the meal just saved; shown in place of the link for a few
+  /// seconds so the save is visible (meals then live under Add food).
+  String? _justSaved;
+
+  Future<void> _saveMeal(List<FoodEntry> entries) async {
+    final name = await SaveMealSheet.show(context, entries);
+    if (name == null || !mounted) return;
+    setState(() => _justSaved = name);
+    await Future<void>.delayed(const Duration(seconds: 4));
+    if (mounted && _justSaved == name) setState(() => _justSaved = null);
+  }
+
   Future<void> _edit(FoodEntry e) async {
     final grams = await PortionSheet.show(
       context,
@@ -119,14 +131,35 @@ class _FoodScreenState extends State<FoodScreen> {
                 else ...[
                   SectionLabel(
                     '${entries.length} item${entries.length == 1 ? '' : 's'}',
-                    trailing: TextButton(
-                      style: TextButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        minimumSize: const Size(0, 24),
-                        foregroundColor: c.inkMuted,
-                      ),
-                      onPressed: () => SaveMealSheet.show(context, entries),
-                      child: const Text('Save as meal', style: TextStyle(fontSize: 13)),
+                    trailing: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      child: _justSaved != null
+                          ? Row(
+                              key: const ValueKey('saved'),
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.check_rounded, size: 16, color: c.accent),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Saved · it\'s under Add food',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: c.ink,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            )
+                          : TextButton(
+                              key: const ValueKey('save'),
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(0, 24),
+                                foregroundColor: c.inkMuted,
+                              ),
+                              onPressed: () => _saveMeal(entries),
+                              child: const Text('Save as meal', style: TextStyle(fontSize: 13)),
+                            ),
                     ),
                   ),
                   for (final (i, e) in entries.indexed)

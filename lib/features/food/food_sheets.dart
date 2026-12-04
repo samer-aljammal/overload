@@ -596,8 +596,9 @@ class SaveMealSheet extends StatefulWidget {
 
   final List<FoodEntry> entries;
 
-  static Future<bool?> show(BuildContext context, List<FoodEntry> entries) =>
-      showAppSheet<bool>(context, builder: (_) => SaveMealSheet(entries: entries));
+  /// Returns the saved meal's name, or null if cancelled.
+  static Future<String?> show(BuildContext context, List<FoodEntry> entries) =>
+      showAppSheet<String>(context, builder: (_) => SaveMealSheet(entries: entries));
 
   @override
   State<SaveMealSheet> createState() => _SaveMealSheetState();
@@ -676,7 +677,7 @@ class _SaveMealSheetState extends State<SaveMealSheet> {
                             estimate: e.estimate,
                           ),
                     ]);
-                    if (context.mounted) Navigator.pop(context, true);
+                    if (context.mounted) Navigator.pop(context, _name.text.trim());
                   },
           ),
         ],
