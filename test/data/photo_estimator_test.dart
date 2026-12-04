@@ -11,6 +11,7 @@ void main() {
     final e = PhotoEstimator.parse({
       'items': [
         {
+          'arabic_name': 'دجاج مشوي',
           'name': 'Grilled chicken',
           'catalog_name': 'Chicken breast, cooked',
           'grams': 182.4,
@@ -36,6 +37,8 @@ void main() {
     expect(e.items[0].fromCatalog, isTrue);
     expect(e.items[0].food.per100g.kcal, 165);
     expect(e.items[0].grams, 182);
+    expect(e.items[0].arabicName, 'دجاج مشوي');
+    expect(e.items[1].arabicName, isEmpty);
     expect(e.items[1].fromCatalog, isFalse);
     expect(e.items[1].food.estimate, isTrue);
     expect(e.items[1].food.per100g.fat, 65);

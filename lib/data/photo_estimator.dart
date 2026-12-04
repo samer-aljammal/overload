@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -8,7 +9,11 @@ import 'food_catalog.dart';
 
 /// One food found in a photo: what it is, and how much.
 class PhotoItem {
-  const PhotoItem({required this.food, required this.grams});
+  const PhotoItem({required this.food, required this.grams, this.arabicName = ''});
+
+  /// What the AI thinks a Syrian would call it; shown so a wrong guess is
+  /// obvious at a glance.
+  final String arabicName;
 
   /// A built-in food when the AI matched the catalog (trusted values),
   /// otherwise the AI's own per-100 g estimate.
@@ -74,6 +79,10 @@ class PhotoEstimator {
             }),
           )
           .timeout(const Duration(seconds: 60));
+    } on TimeoutException {
+      throw const PhotoEstimateException(
+        'That took too long. Try again, or log by hand.',
+      );
     } on Exception {
       throw const PhotoEstimateException(
         'No connection. The photo estimate needs internet — you can still search and log by hand.',
@@ -113,6 +122,7 @@ class PhotoEstimator {
       items.add(
         PhotoItem(
           grams: grams.roundToDouble(),
+          arabicName: (raw['arabic_name'] as String? ?? '').trim(),
           food: match ??
               Food(
                 ref: 'ai:${name.toLowerCase()}',

@@ -334,6 +334,12 @@ class _ItemRow extends StatelessWidget {
                     item.food.name,
                     style: AppText.body(c).copyWith(fontWeight: FontWeight.w600),
                   ),
+                  if (item.arabicName.isNotEmpty)
+                    Text(
+                      item.arabicName,
+                      textDirection: TextDirection.rtl,
+                      style: TextStyle(fontSize: 14, color: c.inkMuted),
+                    ),
                   const SizedBox(height: 2),
                   Row(
                     children: [

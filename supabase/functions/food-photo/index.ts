@@ -50,6 +50,10 @@ const schema = {
       items: {
         type: "object",
         properties: {
+          arabic_name: {
+            type: "string",
+            description: "What a Syrian would call it, in Arabic script, e.g. صفيحة دجاج.",
+          },
           name: {
             type: "string",
             description: "Short English name, e.g. 'Rice, white, cooked'.",
@@ -69,6 +73,7 @@ const schema = {
           fat_per_100g: { type: "number" },
         },
         required: [
+          "arabic_name",
           "name",
           "catalog_name",
           "grams",
@@ -95,7 +100,11 @@ function prompt(catalog: string[], hint: string): string {
     "from visual cues (plate size ~26 cm, cutlery, hand, container). Give typical values per 100 g",
     "for the food as prepared (cooked weight for cooked food). Include visible oil or sauce in the",
     "dish's values. Syrian and Arabic dishes are common: name them as such (e.g. 'Chicken shawarma",
-    "sandwich', 'Mujaddara'). Cooked leafy greens look alike: spinach in oil (sabanekh bi zeit) has",
+    "sandwich', 'Mujaddara'). First decide what the dish is the way a Syrian would name it",
+    "(arabic_name), and only then look at the catalog. Syrian bakery items differ: sfiha (صفيحة) is",
+    "a small open flat pie with minced meat or chicken spread on top; fatayer are closed triangles;",
+    "manakish are larger open flatbreads; a shawarma sandwich is a rolled wrap with sliced meat inside.",
+    "Cooked leafy greens look alike: spinach in oil (sabanekh bi zeit) has",
     "whole or roughly chopped leaves and is fairly dry; molokhia is finely minced and soupy. Never",
     "add an ingredient you cannot see (no meat unless meat is visible).",
     "Set catalog_name only when the catalog entry is the SAME dish, including its main ingredients;",
@@ -128,8 +137,7 @@ async function askGemini(
     },
     body: JSON.stringify({
       model,
-      store: false, // don't keep people's meal photos on Google's side
-      input: [
+      store: false, // don't keep people's meal photos on Google's side      input: [
         { type: "text", text: prompt(catalog, hint) },
         { type: "image", data: image, mime_type: mime },
       ],
@@ -188,6 +196,7 @@ Deno.serve(async (req) => {
     .map((m) => m.trim())
     .filter(Boolean);
 
+  const started = Date.now();
   let lastStatus = 0;
   for (const model of models) {
     const res = await askGemini(model, key, image, mime, catalog, hint);
@@ -207,6 +216,7 @@ Deno.serve(async (req) => {
       return json({ error: "ai_bad_json" }, 502);
     }
     const items = (parsed?.items ?? []).slice(0, 12).map((i: any) => ({
+      arabic_name: String(i?.arabic_name ?? "").slice(0, 60),
       name: String(i?.name ?? "Food").slice(0, 80),
       catalog_name: String(i?.catalog_name ?? "").slice(0, 80),
       grams: Math.min(num(i?.grams), 3000),
@@ -215,6 +225,8 @@ Deno.serve(async (req) => {
       carbs_per_100g: Math.min(num(i?.carbs_per_100g), 100),
       fat_per_100g: Math.min(num(i?.fat_per_100g), 100),
     }));
+    // Which model answered and how long it took; no food or photo data.
+    console.log("estimate", model, Date.now() - started, "ms");
     return json({ items, note: String(parsed?.note ?? "").slice(0, 200), model });
   }
   return json({ error: lastStatus === 429 ? "quota" : "busy" }, 429);
