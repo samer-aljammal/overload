@@ -173,7 +173,7 @@ class _PhotoReviewSheetState extends State<PhotoReviewSheet> {
                           ? 'Check the amounts — photos can\'t see weight well.'
                           : snap.hasError
                           ? 'Couldn\'t estimate this one.'
-                          : 'Looking at your plate…',
+                          : 'Looking at your plate… this can take up to a minute.',
                       style: AppText.muted(c),
                     ),
                   ],

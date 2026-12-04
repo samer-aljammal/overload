@@ -78,7 +78,8 @@ class PhotoEstimator {
               'catalog': [for (final f in foodCatalog) f.name],
             }),
           )
-          .timeout(const Duration(seconds: 60));
+          // Full-thinking answers take about a minute; leave room.
+          .timeout(const Duration(seconds: 120));
     } on TimeoutException {
       throw const PhotoEstimateException(
         'That took too long. Try again, or log by hand.',
