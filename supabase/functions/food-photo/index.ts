@@ -215,11 +215,18 @@ Deno.serve(async (req) => {
 
   const started = Date.now();
   let lastStatus = 0;
+  let dailyHits = 0; // models whose free requests-per-day are used up
   for (const model of models) {
     const res = await askGemini(model, key, images, catalog, hint);
     lastStatus = res.status;
     // Free-tier quota or overload: try the next (lighter) model.
-    if (res.status === 429 || res.status === 503) continue;
+    if (res.status === 429 || res.status === 503) {
+      // Google names the limit that was hit (per minute or per day).
+      const detail = (await res.text()).slice(0, 4000);
+      if (/PerDay/i.test(detail)) dailyHits++;
+      console.warn("limited", model, res.status, detail.match(/quotaId[^,}]*/)?.[0] ?? "");
+      continue;
+    }
     if (!res.ok) {
       console.error("gemini", model, res.status, (await res.text()).slice(0, 500));
       return json({ error: "ai_failed" }, 502);
@@ -246,5 +253,11 @@ Deno.serve(async (req) => {
     console.log("estimate", model, Date.now() - started, "ms");
     return json({ items, note: String(parsed?.note ?? "").slice(0, 200), model });
   }
-  return json({ error: lastStatus === 429 ? "quota" : "busy" }, 429);
+  return json({
+    error: dailyHits === models.length
+      ? "quota_day"
+      : lastStatus === 429
+      ? "rate_limited"
+      : "busy",
+  }, 429);
 });

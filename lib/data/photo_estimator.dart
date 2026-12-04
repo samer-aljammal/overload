@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart';
 
 import '../domain/nutrition.dart';
 import 'food_catalog.dart';
@@ -105,8 +106,12 @@ class PhotoEstimator {
     if (res.statusCode != 200) {
       throw PhotoEstimateException(switch (body['error']) {
         'bad_code' => 'Wrong invite code. Check it in Settings.',
-        'quota' || 'busy' =>
-          'The free daily limit is used up. It resets tomorrow — log by hand for now.',
+        'quota_day' =>
+          'Today\'s free photo limit is used up. It resets at '
+              '${DateFormat.jm().format(dailyReset(DateTime.now()))} — log by hand until then.',
+        'rate_limited' || 'quota' =>
+          'Too many photos in a short time for the free limit. Wait a minute, then try again.',
+        'busy' => 'The AI is busy right now. Try again in a minute.',
         'bad_image' => 'That image could not be read. Try another photo.',
         'server_not_configured' =>
           'The photo server isn\'t finished setting up yet. Log by hand for now.',
@@ -114,6 +119,26 @@ class PhotoEstimator {
       });
     }
     return parse(body);
+  }
+
+  /// When Google's free daily limit resets, in the phone's local time:
+  /// midnight US Pacific (UTC-8, or UTC-7 during US daylight time).
+  static DateTime dailyReset(DateTime now) {
+    final utc = now.toUtc();
+    bool usDaylight(DateTime d) {
+      // Second Sunday of March to first Sunday of November.
+      DateTime nthSunday(int month, int n) {
+        final first = DateTime.utc(d.year, month);
+        return first.add(Duration(days: (7 - first.weekday) % 7 + 7 * (n - 1)));
+      }
+
+      return !d.isBefore(nthSunday(3, 2)) && d.isBefore(nthSunday(11, 1));
+    }
+
+    final offset = usDaylight(utc) ? 7 : 8;
+    final pacific = utc.subtract(Duration(hours: offset));
+    final nextMidnight = DateTime.utc(pacific.year, pacific.month, pacific.day + 1);
+    return nextMidnight.add(Duration(hours: offset)).toLocal();
   }
 
   /// Turns the server's answer into items; pure, so it is unit-tested.

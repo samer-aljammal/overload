@@ -62,7 +62,9 @@ void main() {
     }
 
     expect(await failWith(401, 'bad_code'), contains('invite code'));
-    expect(await failWith(429, 'quota'), contains('free daily limit'));
+    expect(await failWith(429, 'quota_day'), contains('resets at'));
+    expect(await failWith(429, 'rate_limited'), contains('Wait a minute'));
+    expect(await failWith(429, 'quota'), contains('Wait a minute')); // old server
     expect(await failWith(502, 'ai_failed'), contains('Try again'));
   });
 
@@ -87,6 +89,19 @@ void main() {
     await est.estimate(List.filled(6, one), code: 'PPL', hint: ' سبانخ بزيت ');
     expect(sent['hint'], 'سبانخ بزيت');
     expect(sent['images'], hasLength(PhotoEstimator.maxPhotos)); // capped
+  });
+
+  test('daily limit resets at midnight US Pacific', () {
+    // Winter (PST, UTC-8): 4 Dec 2026 12:00 UTC → reset 5 Dec 08:00 UTC.
+    expect(
+      PhotoEstimator.dailyReset(DateTime.utc(2026, 12, 4, 12)).toUtc(),
+      DateTime.utc(2026, 12, 5, 8),
+    );
+    // Summer (PDT, UTC-7): 1 Jul 2026 03:00 UTC is still 30 Jun in California.
+    expect(
+      PhotoEstimator.dailyReset(DateTime.utc(2026, 7, 1, 3)).toUtc(),
+      DateTime.utc(2026, 7, 1, 7),
+    );
   });
 
   test('without an endpoint the feature is unavailable', () {
